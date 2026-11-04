@@ -1,12 +1,12 @@
 # Versions are set once here. When you change one, update its SHA-256 below too.
-ARG UNRAR_VERSION=7.3.1
+ARG UNRAR_VERSION=7.3.2
 ARG RAR2FS_VERSION=1.29.7
 ARG RCLONE_VERSION=1.75.2
 
 # ---- build rar2fs + libunrar from source, and fetch rclone ----
 FROM debian:trixie-slim AS build
 ARG UNRAR_VERSION
-ARG UNRAR_SHA256=634900842a3737d9cc15bbcc71d4c74cc713437e0bca296a573424fe5f2660ab
+ARG UNRAR_SHA256=f61a1160d6e2ebbda2ad353c8e82f62ab4312f97fde23c6c2c982d25e0014f99
 ARG RAR2FS_VERSION
 ARG RAR2FS_SHA256=a875d138b7ed7e3353b5de2f0c5ec02ef6a32c310fe3b07886bc95314d7875ba
 ARG RCLONE_VERSION

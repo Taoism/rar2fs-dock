@@ -100,7 +100,31 @@ write_rarconfig() {  # (searches the folders in /tmp/folders.plan for names with
   return 0
 }
 
+# Runs one rar2fs, in the foreground (-f) but in the background (&), so what it says -
+# errors, and "cache warmup started/completed" - lands in /tmp/rar2fs-log/<mount>.log
+# instead of nowhere (it only writes to syslog and its own error output, and the
+# container has no syslog). warmup-status reads those logs. Returns once the mount is
+# up, or 1 if rar2fs gave up.
+LOGS=/tmp/rar2fs-log
+start_rar2fs() {  # source, mountpoint
+  mkdir -p "$LOGS"
+  log="$LOGS/$(printf '%s' "$2" | tr / _).log"
+  : > "$log"; date +%s > "$log.started"
+  # setsid: so it isn't stopped along with a "docker exec mount-folders reload"
+  setsid rar2fs -f -o allow_other,ro $opts "$1" "$2" >> "$log" 2>&1 < /dev/null &
+  pid=$!
+  tries=0
+  until mountpoint -q "$2"; do
+    if ! kill -0 "$pid" 2>/dev/null || [ "$tries" -ge 120 ]; then
+      tail -3 "$log" | sed 's/^/  /'
+      return 1
+    fi
+    sleep 0.5; tries=$((tries + 1))
+  done
+}
+
 mount_name() {  # name, members
+  rm -f "$LOGS/$1.noted"   # (warmup-status: note its warm-up again)
   name=$1; members=$2
   case "$members" in
     *:*)
@@ -115,13 +139,13 @@ mount_name() {  # name, members
   [ -s "$RARCONFIG" ] && opts="$opts --config=$RARCONFIG"
   if [ "${NESTED_RAR:-1}" = "1" ]; then
     mkdir -p "/pass1/$name"
-    rar2fs -o allow_other,ro $opts "$src" "/pass1/$name" || { say "ERROR: could not mount $name"; return 1; }
+    start_rar2fs "$src" "/pass1/$name" || { say "ERROR: could not mount $name"; return 1; }
     echo "/pass1/$name" >> "$EXPECTED"
     src="/pass1/$name"
   fi
   mkdir -p "/view/$name"
   echo "rar2fs: $src -> /view/$name"
-  rar2fs -o allow_other,ro $opts "$src" "/view/$name" || { say "ERROR: could not mount $name"; return 1; }
+  start_rar2fs "$src" "/view/$name" || { say "ERROR: could not mount $name"; return 1; }
   echo "/view/$name" >> "$EXPECTED"
   printf '%s\t%s\n' "$name" "$members" >> "$STATE"
 }
@@ -132,6 +156,7 @@ unmount_name() {  # name
     grep -qxF "$m" "$EXPECTED" 2>/dev/null || continue
     fusermount -u "$m" 2>/dev/null || fusermount -uz "$m" 2>/dev/null || true
     rmdir "$m" 2>/dev/null || true
+    rm -f "$LOGS/$(printf '%s' "$m" | tr / _).log"*
     grep -vxF "$m" "$EXPECTED" > "$EXPECTED.tmp"; mv "$EXPECTED.tmp" "$EXPECTED"
   done
   awk -F '\t' -v n="$name" '$1 != n' "$STATE" > "$STATE.tmp"; mv "$STATE.tmp" "$STATE"
@@ -158,6 +183,7 @@ write_map() {
 case "${1:-}" in
   start)
     mkdir -p /view /merged /pass1
+    rm -rf "$LOGS"          # logs from before a restart
     : > "$EXPECTED"; : > "$STATE"
     plan > /tmp/folders.plan
     write_rarconfig < /dev/null

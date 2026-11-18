@@ -120,6 +120,9 @@ while sleep "$INTERVAL"; do
     fi
   fi
 
+  # ---- start-up warm-up: note each folder that has finished, in the event log ----
+  warmup-status --events > /dev/null 2>&1
+
   # ---- daily: newer unrar / rar2fs / rclone? ----
   if [ "$(age /state/versions)" -gt 86400 ]; then
     found=$(update-check)

@@ -913,6 +913,14 @@ red bar appears at the top if the container stops answering. When nobody is look
 container only rebuilds the page once a minute, so a forgotten tab costs nothing - a tab
 in the background pauses too.
 
+**After a start or restart,** rar2fs reads the header of every archive once (the
+*warm-up*, `-o warmup` in `RAR2FS_OPTS`), so later listings and media-server scans are
+fast. While it runs, the page says *warming up*, with how many folders are ready and
+which are still going; reading from the drive can be slow until then. Each folder that
+finishes is noted under *Recent events*, with how long it took. `status.json` has the
+same as `warmup` (`ready`, `total`, `warming`). rar2fs's own messages for each folder
+are kept in `/tmp/rar2fs-log/` in the container, for troubleshooting.
+
 The **Run health report** button starts a [health report](#health-report) without
 opening a terminal. Choose *Everything* or a single folder first - one folder is much
 quicker. The page shows *running* while it works and updates by itself when the result

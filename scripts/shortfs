@@ -96,6 +96,7 @@ class ShortFS(Operations):
         self.cache = {}             # shown folder path -> (expires, {shown name: real name})
         self.needs = {}             # real folder path -> (expires, room its contents need)
         self.mutex = threading.Lock()     # not "lock": that name is a FUSE operation
+        self.handle_locks = {}      # open file -> lock, so its reads go one at a time
 
     # ---- name mapping ----
 
@@ -215,17 +216,39 @@ class ShortFS(Operations):
         if flags & (os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC):
             raise FuseOSError(errno.EROFS)
         try:
-            return os.open(self._real(path), os.O_RDONLY)
+            fh = os.open(self._real(path), os.O_RDONLY)
         except OSError as e:
             raise FuseOSError(e.errno)
+        with self.mutex:
+            self.handle_locks[fh] = threading.Lock()
+        return fh
 
     def read(self, path, size, offset, fh):
-        try:
-            return os.pread(fh, size, offset)
-        except OSError as e:
-            raise FuseOSError(e.errno)
+        # The kernel sends several reads of one file at once (read-ahead), on separate
+        # threads. A file inside a compressed archive can only be unpacked by rar2fs
+        # one read at a time - overlapping reads fail with an I/O error - so the reads
+        # of each open file are queued. Other files are unaffected.
+        # rar2fs can also return less than asked for while it unpacks. Passing that on
+        # would be taken as the end of the file, so read until the request is filled or
+        # the file really ends (an empty read).
+        chunks = []
+        with self.handle_locks.get(fh) or threading.Lock():
+            try:
+                while size > 0:
+                    chunk = os.pread(fh, size, offset)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    size -= len(chunk)
+                    offset += len(chunk)
+            except OSError as e:
+                if not chunks:
+                    raise FuseOSError(e.errno)
+        return b''.join(chunks)
 
     def release(self, path, fh):
+        with self.mutex:
+            self.handle_locks.pop(fh, None)
         os.close(fh)
         return 0
 
@@ -267,7 +290,7 @@ def main():
         return
     if not args.mountpoint:
         parser.error('mountpoint is required')
-    FUSE(ShortFS(args.source, args.max_path), args.mountpoint, foreground=True, ro=True,
+    FUSE(ShortFS(args.source, args.max_path), args.mountpoint, foreground=True, ro=True, direct_io=True,
          allow_other=True, entry_timeout=TTL, attr_timeout=TTL, negative_timeout=2)
 
 

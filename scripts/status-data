@@ -32,6 +32,12 @@ rclone_latest=$(val rclone_latest)
 if newer "$rclone_latest" "$VERSION_RCLONE"; then rclone_update=true; else rclone_update=false; fi
 dock=$(cat /etc/rar2fs-dock-version 2>/dev/null); dock_latest=$(val dock_latest)
 if newer "$dock_latest" "$dock"; then dock_update=true; else dock_update=false; fi
+# start-up warm-up: folders still reading archive headers (null when warm-up is off)
+warmup=$(warmup-status 2>/dev/null | jq -R -s '
+  split("\n") | map(select(length > 0) | split("\t"))
+  | if length == 0 then null
+    else {ready: map(select(.[1] == "ready")) | length, total: length,
+          warming: map(select(.[1] == "warming") | .[0])} end')
 
 # ---- health report ----
 report=$www/health-report.txt
@@ -87,6 +93,7 @@ jq -n \
   --arg rar2fs "$RAR2FS_VERSION" --arg rar2fs_latest "$rar2fs_latest" --argjson rar2fs_update "$rar2fs_update" \
   --arg rclone "$VERSION_RCLONE" --arg rclone_latest "$rclone_latest" --argjson rclone_update "$rclone_update" \
   --arg dock "$dock" --arg dock_latest "$dock_latest" --argjson dock_update "$dock_update" \
+  --argjson warmup "${warmup:-null}" \
   --argjson r_running "$r_running" --arg r_scope "$r_scope" --argjson r_finished "$(num "$r_finished")" \
   --argjson r_ignored "$r_ignored" \
   --argjson c_empty "$(num "$(count 'Empty folders')")" \
@@ -106,6 +113,7 @@ jq -n \
       started: $started,
       folders_total: ($folders | length),
       folders_mounted: ($folders | map(select(.mounted)) | length),
+      warmup: $warmup,
       updates_available: ([$unrar_update, $rar2fs_update, $rclone_update, $dock_update] | map(select(.)) | length),
       reading_now: ($activity[0].reading | length),
       setup_problems: ($checks[0] | map(select(.level != "ok")) | length),

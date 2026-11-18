@@ -1,0 +1,41 @@
+#!/bin/sh
+# How far rar2fs's start-up warm-up (-o warmup in RAR2FS_OPTS) has got: it reads the
+# header of every archive once, so later folder listings and scans are fast. Until it
+# finishes, reading from the drive can be slow, because it competes for the disk.
+#
+#   warmup-status            one line per folder:  <name> TAB ready|warming TAB <seconds>
+#                            (seconds: how long it took, or has taken so far)
+#   warmup-status --events   also notes in the event log each folder that has finished
+#                            since the last call (run by monitor)
+#
+# Prints nothing when warm-up is off. A folder counts as ready once every rar2fs layer
+# it has (two with NESTED_RAR=1) says "cache warmup completed" in its log, which
+# mount-folders keeps in /tmp/rar2fs-log.
+LOGS=/tmp/rar2fs-log
+case " $RAR2FS_OPTS " in *" -o warmup"*|*",warmup"*) ;; *) exit 0 ;; esac
+[ -s /tmp/folders.state ] || exit 0
+now=$(date +%s)
+
+cut -f1 /tmp/folders.state | while IFS= read -r name; do
+  state=ready; took=0
+  for m in "/pass1/$name" "/view/$name"; do
+    grep -qxF "$m" /tmp/mounts.expected 2>/dev/null || continue
+    log="$LOGS/$(printf '%s' "$m" | tr / _).log"
+    [ -f "$log" ] || continue
+    s=$(sed -n 's/.*cache warmup completed after \([0-9]*\) seconds.*/\1/p' "$log" | tail -1)
+    if [ -n "$s" ]; then
+      [ "$s" -gt "$took" ] && took=$s
+    else
+      state=warming
+      started=$(cat "$log.started" 2>/dev/null || echo "$now")
+      [ $((now - started)) -gt "$took" ] && took=$((now - started))
+    fi
+  done
+  printf '%s\t%s\t%s\n' "$name" "$state" "$took"
+
+  if [ "${1:-}" = "--events" ] && [ "$state" = ready ] && [ ! -f "$LOGS/$name.noted" ]; then
+    touch "$LOGS/$name.noted"
+    if [ "$took" -ge 120 ]; then t="$((took / 60)) min"; else t="${took}s"; fi
+    printf '%s\t%s\t%s\n' "$now" "Warm-up finished" "$name: every archive's header read, in $t" >> /state/events.log
+  fi
+done

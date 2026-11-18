@@ -38,6 +38,12 @@ $(cat /usr/local/bin/page.css)
 </style></head><body><p id="lost" hidden></p><main>
 <h1>rar2fs-dock <span class="badge $badge">$label</span></h1>
 <p class="sub">Started $(when "$(cat /state/started 2>/dev/null)") · live, last updated $(when "$(date +%s)")$( [ -n "$detail" ] && printf ' · %s' "$(printf '%s' "$detail" | esc)")</p>
+$(warmup-status > /tmp/warmup.now 2>/dev/null
+  total=$(wc -l < /tmp/warmup.now); ready=$(grep -c "${TAB}ready$TAB" /tmp/warmup.now)
+  if [ "$total" -gt 0 ] && [ "$ready" -lt "$total" ]; then
+    warming=$(awk -F '\t' '$2 == "warming" { printf "%s%s", (n++ ? ", " : ""), $1 }' /tmp/warmup.now | esc)
+    echo "<p class=\"sub\"><span class=\"badge wait\">warming up</span> $ready of $total folders ready (still reading archive headers: $warming). Reading from the drive can be slow until this finishes.</p>"
+  fi)
 <!--public <p class="sub"><a href="status.html">Log in</a> for search, reports and settings.</p> -->
 <!--public-all <p class="sub"><a href="status.html">Log in</a> to run reports and scans.</p> -->
 <!--sensitive-->

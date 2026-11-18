@@ -545,11 +545,41 @@ sudo sh install.sh
 It installs rclone if needed and asks for the server's address
 (`https://<windows-pc-ip>:8765`) and login. It then downloads the server's certificate
 and shows its fingerprint, which you compare with the `tls:` line in
-`docker logs rar2fs` on the Windows PC. After that it lists the folders the server
-has and asks where each one should be mounted. It won't mount
-over a folder that's in use - it tells you what to unmount first - and it never edits
-`/etc/fstab`. Run it again any time to add more folders. Then skip to
+`docker logs rar2fs` on the Windows PC. After that it lists the server's folders
+with numbers:
+
+```
+Which folders should this machine mount?
+  1) films
+  2) music
+  3) tv   (already mounted at /mnt/media/tv)
+
+Folders: 1 3
+Mount them under [/mnt/media]:
+```
+
+Type the numbers you want (`1 3`), or `a` for all of them. Each one is mounted in a
+folder of the same name, under `/mnt/media` unless you type another place, or `c` to
+pick a path for each. You can also type a sub-folder's name, such as `tv/tv-1`. It
+won't mount over a folder that's in use - it tells you what to unmount first - and it
+never edits `/etc/fstab`. Run it again any time to add more folders. Then skip to
 [step 7](#7-point-plex-at-the-folders).
+
+Without questions, for example from a script: add `--all` (and `--base /some/path`
+for a place other than `/mnt/media`), or `--add tv=/mnt/media/tv` once per folder,
+after `--url`, `--user` and `--pass`.
+
+**To start fresh,** run `sudo sh install.sh --reset`. It lists the mounts it set up
+and, once you say yes, stops and removes them all. Then it lists any other rclone
+mounts on the machine (an older setup done by hand, say) and offers to unmount those
+too. A mount that's in use, by a Plex scan for example, is detached and disappears
+as soon as that finishes. It keeps the server address and login, and then goes on to
+the folder list as usual - leave it empty to stop there. `--reset --yes --all`
+removes everything and mounts every folder again in one go, without questions.
+
+The other rclone mounts are only unmounted for now: whatever set them up (a systemd
+service, a line in `/etc/fstab`, a script) may mount them again at the next restart,
+and `--reset` doesn't change those.
 
 The steps below do the same thing by hand.
 

@@ -1,7 +1,7 @@
 # Versions are set once here. When you change one, update its SHA-256 below too.
 ARG UNRAR_VERSION=7.3.2
 ARG RAR2FS_VERSION=1.29.7
-ARG RCLONE_VERSION=1.75.2
+ARG RCLONE_VERSION=1.76.0
 
 # ---- build rar2fs + libunrar from source, and fetch rclone ----
 FROM debian:trixie-slim AS build
@@ -12,8 +12,8 @@ ARG RAR2FS_SHA256=a875d138b7ed7e3353b5de2f0c5ec02ef6a32c310fe3b07886bc95314d7875
 ARG RCLONE_VERSION
 # rclone publishes one download per kind of processor; these are their checksums,
 # from https://downloads.rclone.org/v<version>/SHA256SUMS
-ARG RCLONE_SHA256_AMD64=349ac8fba6ff65d6247043f1750cdcb518ec5d500ef91463a10d37c0ccdf3702
-ARG RCLONE_SHA256_ARM64=7e1e8d69654941b7b7df84ee74c5f7fb09cce7d5496947fb7bf16b55ff427d10
+ARG RCLONE_SHA256_AMD64=b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7
+ARG RCLONE_SHA256_ARM64=ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78
 ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential autoconf automake libfuse-dev wget ca-certificates unzip

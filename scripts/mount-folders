@@ -156,7 +156,7 @@ mount_name() {  # name, members
       opts=$(printf '%s' "$opts" | sed 's/ *-o warmup\(=[0-9]*\)\{0,1\}//; s/,warmup\(=[0-9]*\)\{0,1\}//')
       say "$name: no warm-up (NO_WARMUP)" ;;
   esac
-  if [ -n "${SLOW_DRIVES:-}" ] && on_slow_drive "$members"; then
+  if [ -n "${SLOW_DRIVES:-}" ] && case "$opts" in *warmup*) true ;; *) false ;; esac && on_slow_drive "$members"; then
     opts=$(printf '%s' "$opts" | sed 's/-o warmup\(=[0-9]*\)\{0,1\}/-o warmup=1/; s/,warmup\(=[0-9]*\)\{0,1\}/,warmup=1/')
     say "$name is on a slow drive ($SLOW_DRIVES): warming up one archive at a time"
   fi

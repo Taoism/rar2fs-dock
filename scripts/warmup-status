@@ -17,6 +17,8 @@ case " $RAR2FS_OPTS " in *" -o warmup"*|*",warmup"*) ;; *) exit 0 ;; esac
 now=$(date +%s)
 
 cut -f1 /tmp/folders.state | while IFS= read -r name; do
+  # folders left out with NO_WARMUP have nothing to wait for
+  case ",$(printf '%s' "${NO_WARMUP:-}" | tr -d ' ')," in *",$name,"*) continue ;; esac
   state=ready; took=0
   for m in "/pass1/$name" "/view/$name"; do
     grep -qxF "$m" /tmp/mounts.expected 2>/dev/null || continue

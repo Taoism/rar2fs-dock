@@ -1630,6 +1630,7 @@ it, under **Every setting** (passwords and tokens are hidden).
 | `CPU_LIMIT`, `MEMORY_LIMIT` | Ceilings for the container - see [If the PC slows down during scans](#if-the-pc-slows-down-during-scans) | none |
 | `RAR2FS_OPTS` | Options passed to rar2fs. The defaults speed up large multi-part sets and pre-read archives at start-up. | `--seek-length=1 -o warmup` |
 | `SLOW_DRIVES` | Windows drive letters (`H,I`) of slow single disks, such as USB portables. Folders on them warm up one archive at a time, so the warm-up doesn't make everything else on that drive crawl. A folder with parts on such a drive counts as a whole. | (none) |
+| `NO_WARMUP` | Folders (`mp3,flac`) to leave out of the start-up warm-up, for big folders with few or no archives: walking every file costs a long time and buys almost nothing there. Archives in them still open as normal, the first one just takes a moment longer. | (none) |
 | `DIR_CACHE_TIME` | How long the drive remembers a folder's listing before looking again | `15s` |
 | `RCLONE_OPTS` | Extra options for the WebDAV server, for the rare case you need one | none |
 | `APPARMOR_PROFILE` | Linux hosts only - see [Security](#security) | `unconfined` |

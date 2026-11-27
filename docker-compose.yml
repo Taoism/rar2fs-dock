@@ -54,6 +54,8 @@ services:
       # Windows drives (e.g. H,I) that are slow single disks, like USB portables: their
       # folders warm up one archive at a time instead of several at once. Empty = none.
       SLOW_DRIVES: ${SLOW_DRIVES:-}
+      # Folders (e.g. mp3,flac) with few or no archives: no warm-up for them. Empty = none.
+      NO_WARMUP: ${NO_WARMUP:-}
       # Files and folders to hide, ;-separated. HIDE= (empty) in .env shows everything.
       HIDE: ${HIDE-*.sfv;Thumbs.db;desktop.ini;.DS_Store;@Recycle/**;.qsyncclient/**;Sample/**;Proof/**}
       # How long the drive remembers a folder's listing, and extra options for the

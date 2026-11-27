@@ -1019,8 +1019,15 @@ the `rar2fs_dock_setup_problems` metric.
 
 If the [health check](#health-check) fails three times in a row, the container
 restarts itself, which remounts everything. If that happens three times within an hour
-it stops trying, so a problem a restart can't fix (an unplugged drive, say) doesn't
-turn into a restart loop. Set `AUTO_RESTART=0` in `.env` to turn it off.
+it stops trying, so a problem a restart can't fix doesn't turn into a restart loop.
+Set `AUTO_RESTART=0` in `.env` to turn it off.
+
+It doesn't restart when the problem is a source drive that has gone away (unplugged,
+or its power failed). A restart can't fix that, and on Docker Desktop the container
+then can't start at all until the drive is back. Instead you get a "Drive disconnected"
+message and the other folders keep working. When the drive is back, the tray icon
+reconnects it within a couple of minutes. Without the tray, run `.\rar2fs.ps1 recover`.
+It clears the dead link Docker keeps to the drive and starts or restarts the container.
 
 The status page is looked after separately: if it stops answering, only its own small
 server is restarted, so the drive carries on undisturbed.
@@ -1725,6 +1732,8 @@ the mistakes below by itself and says how to fix them.
   `.\rar2fs.ps1 mount` in a window shows what it's waiting for.
 - **The drive is empty or shows an error** - the container stopped after the drive was
   mounted. Check `docker ps`; the drive recovers on its own once the container is up.
+- **The container won't start: "error while creating mount source path ... file exists"** -
+  a drive it uses was disconnected. Reconnect the drive, then run `.ar2fs.ps1 recover`.
 - **A newly added folder is empty on the drive** - the drive caches folder listings for
   1 minute. Wait a minute and refresh.
 - **"Sorry, there was a problem mounting the file" when opening an ISO** - Windows'

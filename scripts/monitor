@@ -87,7 +87,15 @@ while sleep "$INTERVAL"; do
       touch /state/restarts
       awk -v t="$(( $(now) - 3600 ))" '$1 > t' /state/restarts > /state/restarts.tmp; mv /state/restarts.tmp /state/restarts
       recent=$(wc -l < /state/restarts)
-      if [ "${AUTO_RESTART:-1}" != "1" ]; then
+      # A source folder that can't be read means its drive was unplugged or lost power.
+      # A restart can't fix that - on Docker Desktop it stops the container starting at
+      # all until the drive is back - so keep the other folders serving instead. Once the
+      # drive is back, the tray (or: rar2fs.ps1 recover) reconnects it and restarts.
+      gone=$(awk '$2 ~ "^/sources/" { print $2 }' /proc/mounts | while read -r s; do
+        s=$(printf '%b' "$s"); timeout 10 ls "$s" > /dev/null 2>&1 || printf '%s ' "${s#/sources/}"; done)
+      if [ -n "$gone" ]; then
+        notify "Drive disconnected" "Can't read: ${gone% }. Its drive seems unplugged or without power; everything else keeps working. Not restarting. When it's back, the tray reconnects it, or run: rar2fs.ps1 recover"
+      elif [ "${AUTO_RESTART:-1}" != "1" ]; then
         notify "Unhealthy" "$out. Automatic restart is off - run: docker compose restart"
       elif [ "$recent" -ge 3 ]; then
         notify "Still unhealthy" "$out. Restarted $recent times in the last hour without fixing it, so it needs a look. Not restarting again."

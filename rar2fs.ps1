@@ -29,6 +29,7 @@ $commands = [ordered]@{
     "setup"         = @{ Script = "setup.ps1";        Text = "Set everything up on this PC, or finish or repair a setup" }
     "update"        = @{ Script = "update.ps1";       Text = "Get the newest version, rebuild and restart" }
     "doctor"        = @{ Script = "doctor.ps1";       Text = "Check the setup and say what is wrong and how to fix it" }
+    "recover"       = @{ Script = "recover.ps1";      Text = "Get it going again after a drive was unplugged or lost power and came back" }
     "status"        = @{ Script = "tray.ps1";         Text = "Say in one line whether it is healthy"; Always = @{ Once = $true } }
     "in-use"        = @{ Script = "in-use.ps1";       Text = "Show what is being read from the drive right now" }
     "limit"         = @{ Script = "limit.ps1";        Text = "Show or change how much processor it may use:  limit 4 | half | none"; Words = @("Cpu") }

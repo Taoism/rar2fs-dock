@@ -329,6 +329,15 @@ $refresh = {
     $summary = Get-Summary (Get-Status)
     $state = $summary.State
     if (-not $icons.ContainsKey($state)) { $state = "starting" }
+    # A drive that lost power and came back leaves Docker with a dead link to it, so the
+    # container can't start (or keeps failing to read it). recover.ps1 fixes that once the
+    # drive is back; it runs in the background, at most every 2 minutes.
+    if ($state -ne "healthy" -and $state -ne "starting" -and
+        ((-not $script:lastRecover) -or ((Get-Date) - $script:lastRecover).TotalSeconds -ge 120)) {
+        $script:lastRecover = Get-Date
+        Start-Process powershell -WindowStyle Hidden -ArgumentList @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "recover.ps1"), "-Quiet")
+    }
     $tray.Icon = $icons[$state]
     $label = "rar2fs-dock: $($summary.Text)"
     $tray.Text = $label.Substring(0, [Math]::Min(63, $label.Length))      # Windows allows 63 characters here

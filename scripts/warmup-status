@@ -3,7 +3,7 @@
 # header of every archive once, so later folder listings and scans are fast. Until it
 # finishes, reading from the drive can be slow, because it competes for the disk.
 #
-#   warmup-status            one line per folder:  <name> TAB ready|warming TAB <seconds>
+#   warmup-status            one line per folder:  <name> TAB ready|warming|missing TAB <seconds>
 #                            (seconds: how long it took, or has taken so far)
 #   warmup-status --events   also notes in the event log each folder that has finished
 #                            since the last call (run by monitor)
@@ -16,7 +16,7 @@ case " $RAR2FS_OPTS " in *" -o warmup"*|*",warmup"*) ;; *) exit 0 ;; esac
 [ -s /tmp/folders.state ] || exit 0
 now=$(date +%s)
 
-cut -f1 /tmp/folders.state | while IFS= read -r name; do
+while IFS="$(printf '\t')" read -r name members; do
   # folders left out with NO_WARMUP have nothing to wait for
   case ",$(printf '%s' "${NO_WARMUP:-}" | tr -d ' ')," in *",$name,"*) continue ;; esac
   state=ready; took=0
@@ -33,6 +33,13 @@ cut -f1 /tmp/folders.state | while IFS= read -r name; do
       [ $((now - started)) -gt "$took" ] && took=$((now - started))
     fi
   done
+  # A drive that is missing (or that Docker shows as an empty folder after losing it)
+  # "finishes" its warm-up at once with nothing read - that is not ready.
+  gone=$(printf '%s\n' "$members" | tr ':' '\n' | while IFS= read -r s; do
+    awk -v a="$s" '$2 == a || index($2, a "/") == 1 { print $2 }' /proc/mounts | sed 's/\\040/ /g' |
+      while IFS= read -r m; do [ -n "$(timeout 10 ls -A "$m" 2>/dev/null | head -1)" ] || echo "$m"; done
+  done)
+  [ -n "$gone" ] && state=missing
   printf '%s\t%s\t%s\n' "$name" "$state" "$took"
 
   if [ "${1:-}" = "--events" ] && [ "$state" = ready ] && [ ! -f "$LOGS/$name.noted" ]; then
@@ -40,4 +47,4 @@ cut -f1 /tmp/folders.state | while IFS= read -r name; do
     if [ "$took" -ge 120 ]; then t="$((took / 60)) min"; else t="${took}s"; fi
     printf '%s\t%s\t%s\n' "$now" "Warm-up finished" "$name: every archive's header read, in $t" >> /state/events.log
   fi
-done
+done < /tmp/folders.state

@@ -917,8 +917,10 @@ in the background pauses too.
 *warm-up*, `-o warmup` in `RAR2FS_OPTS`), so later listings and media-server scans are
 fast. While it runs, the page says *warming up*, with how many folders are ready and
 which are still going; reading from the drive can be slow until then. Each folder that
-finishes is noted under *Recent events*, with how long it took. `status.json` has the
-same as `warmup` (`ready`, `total`, `warming`). rar2fs's own messages for each folder
+finishes is noted under *Recent events*, with how long it took. A folder whose drive is
+disconnected (nothing to read) is shown as *drive missing* instead of being counted
+as finished. `status.json` has the same as `warmup` (`ready`, `total`, `warming`,
+`missing`). rar2fs's own messages for each folder
 are kept in `/tmp/rar2fs-log/` in the container, for troubleshooting.
 
 The **Run health report** button starts a [health report](#health-report) without

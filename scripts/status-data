@@ -37,7 +37,8 @@ warmup=$(warmup-status 2>/dev/null | jq -R -s '
   split("\n") | map(select(length > 0) | split("\t"))
   | if length == 0 then null
     else {ready: map(select(.[1] == "ready")) | length, total: length,
-          warming: map(select(.[1] == "warming") | .[0])} end')
+          warming: map(select(.[1] == "warming") | .[0]),
+          missing: map(select(.[1] == "missing") | .[0])} end')
 
 # ---- health report ----
 report=$www/health-report.txt

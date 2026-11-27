@@ -51,6 +51,9 @@ services:
       RAR2FS_OPTS: ${RAR2FS_OPTS:---seek-length=1 -o warmup}
       # Open archives inside archives too (e.g. scene subtitle packs). 0 = off.
       NESTED_RAR: ${NESTED_RAR:-1}
+      # Windows drives (e.g. H,I) that are slow single disks, like USB portables: their
+      # folders warm up one archive at a time instead of several at once. Empty = none.
+      SLOW_DRIVES: ${SLOW_DRIVES:-}
       # Files and folders to hide, ;-separated. HIDE= (empty) in .env shows everything.
       HIDE: ${HIDE-*.sfv;Thumbs.db;desktop.ini;.DS_Store;@Recycle/**;.qsyncclient/**;Sample/**;Proof/**}
       # How long the drive remembers a folder's listing, and extra options for the

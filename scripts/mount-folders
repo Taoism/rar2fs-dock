@@ -123,6 +123,15 @@ start_rar2fs() {  # source, mountpoint
   done
 }
 
+# Whether any part of a folder (its members, separated by ":", and anything mounted
+# below them) comes from a drive in SLOW_DRIVES. Docker Desktop shows the Windows drive
+# as the mount's source ("H:\"); letters are matched without regard to case.
+on_slow_drive() {  # members
+  printf '%s\n' "$1" | tr ':' '\n' | while IFS= read -r member; do
+    awk -v a="$member" '$2 == a || index($2, a "/") == 1 { print substr($1, 1, 1) }' /proc/mounts
+  done | tr '[:lower:]' '[:upper:]' | grep -qx "[$(printf '%s' "$SLOW_DRIVES" | tr -cd '[:alpha:]' | tr '[:lower:]' '[:upper:]')]"
+}
+
 mount_name() {  # name, members
   rm -f "$LOGS/$1.noted"   # (warmup-status: note its warm-up again)
   name=$1; members=$2
@@ -137,6 +146,20 @@ mount_name() {  # name, members
   # the options for rar2fs: yours, plus the password file when there is anything in it
   opts=$RAR2FS_OPTS
   [ -s "$RARCONFIG" ] && opts="$opts --config=$RARCONFIG"
+  # SLOW_DRIVES (e.g. H,I): folders on those Windows drives warm up one archive at a
+  # time. On a single slow disk (a USB portable) parallel warm-up reads make the head
+  # jump between files, which slows the warm-up and everything else on that drive.
+  # NO_WARMUP (e.g. mp3,flac): folders with few or no archives skip the warm-up. It
+  # walks every file, so on a big folder it costs a long time and buys almost nothing.
+  case ",$(printf '%s' "${NO_WARMUP:-}" | tr -d ' ')," in
+    *",$name,"*)
+      opts=$(printf '%s' "$opts" | sed 's/ *-o warmup\(=[0-9]*\)\{0,1\}//; s/,warmup\(=[0-9]*\)\{0,1\}//')
+      say "$name: no warm-up (NO_WARMUP)" ;;
+  esac
+  if [ -n "${SLOW_DRIVES:-}" ] && on_slow_drive "$members"; then
+    opts=$(printf '%s' "$opts" | sed 's/-o warmup\(=[0-9]*\)\{0,1\}/-o warmup=1/; s/,warmup\(=[0-9]*\)\{0,1\}/,warmup=1/')
+    say "$name is on a slow drive ($SLOW_DRIVES): warming up one archive at a time"
+  fi
   if [ "${NESTED_RAR:-1}" = "1" ]; then
     mkdir -p "/pass1/$name"
     start_rar2fs "$src" "/pass1/$name" || { say "ERROR: could not mount $name"; return 1; }

@@ -135,7 +135,19 @@ for c in dock unrar rar2fs rclone; do
   name=$c; [ "$c" = dock ] && name='rar2fs-dock (this setup)'
   printf '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>\n' "$name" "${b:-?}" "${l:--}" "$note"
 done
-c=$(val checked); echo "</table><p class=\"sub\" style=\"margin:10px 0 0\">$( [ -n "$c" ] && printf 'Last checked %s' "$(when "$c")" || echo 'Checked once a day.'). A newer rar2fs-dock: run <code>rar2fs.ps1 update</code> (on Linux: <code>git pull</code>, then <code>docker compose up -d --build</code>).</p></section>"
+c=$(val checked); echo "</table><p class=\"sub\" style=\"margin:10px 0 0\">$( [ -n "$c" ] && printf 'Last checked %s' "$(when "$c")" || echo 'Checked once a day.'). A newer rar2fs-dock: run <code>rar2fs.ps1 update</code> (on Linux: <code>git pull</code>, then <code>docker compose up -d --build</code>).</p>"
+# The update button. The container can't rebuild itself (that would take control of
+# Docker, and with it the whole PC), so the button leaves a request in /state that the
+# tray icon on the Windows PC picks up and carries out with rar2fs.ps1 update.
+dock_l=$(val dock_latest); dock_b=$(cat /etc/rar2fs-dock-version 2>/dev/null)
+echo '<!--private-->'
+if [ -f /state/update-requested ]; then
+  echo "<p class=\"sub\"><span class=\"badge wait\">update requested</span> at $(when "$(cat /state/update-requested)"). The tray icon on the Windows PC starts it within a minute; the drive goes away for a minute or two while the container is rebuilt. Nothing happening? The tray isn't running there: run <code>rar2fs.ps1 update</code> yourself.</p>"
+elif [ -n "$dock_l" ] && [ "$dock_l" != "$dock_b" ] && [ "$(printf '%s\n%s\n' "$dock_b" "$dock_l" | sort -V | tail -1)" = "$dock_l" ]; then
+  echo "<form method=\"post\" action=\"update\" style=\"margin:10px 0 0\" onsubmit=\"return confirm('Update to rar2fs-dock $dock_l now? The drive goes away for a minute or two while the container is rebuilt. If something is being read from it, the update waits and tells you instead.')\"><button type=\"submit\">Update now to $dock_l</button> <span class=\"dim\">carried out by the tray icon on the Windows PC</span></form>"
+fi
+echo '<!--/private-->'
+echo "</section>"
 
 echo '<section><h2>Health report</h2>'
 if [ -f /state/report.running ]; then

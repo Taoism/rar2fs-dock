@@ -329,10 +329,22 @@ $refresh = {
     $summary = Get-Summary (Get-Status)
     $state = $summary.State
     if (-not $icons.ContainsKey($state)) { $state = "starting" }
+    # The status page's "Update now" button leaves /state/update-requested; carry it
+    # out here, since the container can't rebuild itself. The file is removed first, so
+    # one press is one update, and nothing new starts while an update is still running.
+    if ($state -eq "healthy" -and -not ($script:updater -and -not $script:updater.HasExited)) {
+        & docker exec rar2fs sh -c "test -f /state/update-requested && rm -f /state/update-requested" 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            $tray.ShowBalloonTip(8000, "rar2fs-dock is updating", "Asked for on the status page. The drive goes away for a minute or two.", [System.Windows.Forms.ToolTipIcon]::Info)
+            $script:updater = Start-Process powershell -WindowStyle Hidden -PassThru -WorkingDirectory $repo -ArgumentList @(
+                "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "update-from-tray.ps1"))
+        }
+    }
     # A drive that lost power and came back leaves Docker with a dead link to it, so the
     # container can't start (or keeps failing to read it). recover.ps1 fixes that once the
     # drive is back; it runs in the background, at most every 2 minutes.
     if ($state -ne "healthy" -and $state -ne "starting" -and
+        -not ($script:updater -and -not $script:updater.HasExited) -and
         ((-not $script:lastRecover) -or ((Get-Date) - $script:lastRecover).TotalSeconds -ge 120)) {
         $script:lastRecover = Get-Date
         Start-Process powershell -WindowStyle Hidden -ArgumentList @(

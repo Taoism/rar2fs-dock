@@ -9,6 +9,8 @@
   GET  /search?q=...                          looks through the library index
   POST /run-report  (form field: folder)      starts `run-health-report [folder]`
   POST /run-scan                              starts `library-scan` (sizes)
+  POST /update                                asks the tray icon on the Windows PC to run
+                                              rar2fs.ps1 update (/state/update-requested)
   GET  /problems                              the last health report's findings, each
                                               with an "ignore" button
   POST /ignore  (fields: line, action)        marks one finding as ignored, or stops
@@ -41,6 +43,7 @@ HTPASSWD = '/tmp/htpasswd'
 VIEW = '/view'
 RUNNING = '/state/report.running'
 REPORT = '/state/www/health-report.txt'
+UPDATE_REQUEST = '/state/update-requested'   # left by the Update button, for the tray
 IGNORED = '/state/report.ignored'       # one finding per line, exactly as the report prints it
 _ignore_lock = threading.Lock()
 STATUS_TOKEN = os.environ.get('STATUS_TOKEN', '')
@@ -294,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorised():
             return
         action = urllib.parse.urlparse(self.path).path
-        if action not in ('/run-report', '/run-scan', '/ignore'):
+        if action not in ('/run-report', '/run-scan', '/ignore', '/update'):
             return self._send(404, b'Not found\n')
         # The browser sends the login by itself, so make sure the request was made
         # from this page and not by some other site the user happens to have open.
@@ -308,6 +311,8 @@ class Handler(BaseHTTPRequestHandler):
         form = urllib.parse.parse_qs(self.rfile.read(length).decode('utf-8', 'replace'))
         if action == '/run-scan':
             return self._start_scan()
+        if action == '/update':
+            return self._request_update()
         if action == '/ignore':
             return self._ignore((form.get('line') or [''])[0], (form.get('action') or [''])[0])
         folder = (form.get('folder') or [''])[0].strip().strip('/')
@@ -331,6 +336,22 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.exists(RUNNING) or finished:
                 break
             time.sleep(0.1)
+        try:
+            subprocess.run(['status-page'], timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        self._send(303, headers=[('Location', 'status.html')])
+
+    def _request_update(self):
+        """Leaves a request for an update in /state/update-requested. The container
+        can't rebuild itself; the tray icon on the Windows PC looks for this file and
+        runs rar2fs.ps1 update, which also refuses while the drive is in use."""
+        if not os.path.exists(UPDATE_REQUEST):
+            with open(UPDATE_REQUEST, 'w') as f:
+                f.write('%d\n' % time.time())
+            subprocess.run(['notify', 'Update requested',
+                            'From the status page. The tray icon on the Windows PC carries it out.'],
+                           timeout=30, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             subprocess.run(['status-page'], timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:

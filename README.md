@@ -1184,6 +1184,17 @@ status page's *Versions* table says *update available* on the *rar2fs-dock (this
 setup)* row, and you get a notification if `NOTIFY_URL` is set. On Linux, update with
 `git pull` and then `docker compose up -d --build`.
 
+**From the status page:** when an update is available, the *Versions* section has an
+**Update now** button (on the logged-in page only). The container can't rebuild
+itself - that would mean giving it control of Docker, and with it of the whole PC - so
+the button only leaves a request, and the [tray icon](#tray-icon) on the Windows PC
+carries it out within a minute with `rar2fs.ps1 update`. The drive goes away for a
+minute or two meanwhile. If something is being read from the drive, nothing is changed
+and you get an *Update postponed* message instead; press it again later. The outcome
+(*Updated*, or *Update failed* with the reason) appears under *Recent events* and is
+sent to `NOTIFY_URL`; the full output is in `update.log` next to `rar2fs.ps1`. Without
+the tray, or on Linux, the button does nothing - update by hand as above.
+
 If you're coming from a version that kept your folders in `docker-compose.yml`, it
 first moves them into `docker-compose.override.yml` - your network shares too - so
 the update can't overwrite them. Your old file is kept as
